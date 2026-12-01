@@ -6,7 +6,8 @@
             [clojure.test :refer [deftest is testing]]
             [integrant.core :as ig]
             [org.clojuriststogether.app.routes]
-            [org.clojuriststogether.app.slack :as slack])
+            [org.clojuriststogether.app.slack :as slack]
+            [org.clojuriststogether.app.cashflow-sync :as cashflow-sync])
   (:import (java.io ByteArrayInputStream)
            (javax.crypto Mac)
            (javax.crypto.spec SecretKeySpec)))
@@ -56,6 +57,7 @@
                   signature (assoc-in [:headers "stripe-signature"] signature))]
     (with-redefs [jdbc/db-transaction* (fn [db f & _] (f db))
                   slack/enqueue! (fn [_ _])
+                  cashflow-sync/enqueue! (fn [_ _])
                   jdbc/execute! (fn [_db sql-and-params]
                                   (swap! writes conj sql-and-params))]
       (let [response (handler request)]

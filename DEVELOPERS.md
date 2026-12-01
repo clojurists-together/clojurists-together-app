@@ -117,6 +117,20 @@ Slack receiver and PostgreSQL tests with a disposable database:
 SLACK_TEST_DATABASE_URL=jdbc:postgresql://localhost:5432/test lein test
 ```
 
-Migration 007 removes the retired cashflow cache tables. Historical migrations
-remain to preserve the migration history; no cashflow runtime, routes, assets,
-background polling, or old-version API client remain.
+## Cashflow forecasting
+
+`/admin/cashflow` and `/admin/cashflow.xlsx` require an authenticated member with
+`is_admin=true` and a valid Cloudflare Access JWT in production. Configure
+`CLOUDFLARE_ACCESS_ISSUER` and `CLOUDFLARE_ACCESS_AUDIENCE`; missing configuration
+fails closed. Admin membership remains managed manually in the database.
+
+Migration 008 restores the derived Stripe snapshot and event queue tables removed
+by migration 007. The production worker repopulates history automatically, then
+refreshes on relevant webhooks or every five minutes, with daily reconciliation.
+Page and export requests read the database cache rather than calling Stripe.
+The forecast reader pins its own Stripe API version; the modern membership and
+Slack integrations retain their SDK version. Cancellation scenarios never update Stripe.
+
+Run cache integration tests against a disposable PostgreSQL database using
+`CASHFLOW_SYNC_TEST_DATABASE_URL`. The signed webhook integration test verifies
+both cashflow and Slack queues using `SLACK_TEST_DATABASE_URL`.
