@@ -32,7 +32,9 @@
           (jdbc/db-do-commands db (str "SET search_path TO " schema))
           (jdbc/db-do-commands db "CREATE TABLE members (id INTEGER PRIMARY KEY,person_name TEXT,organization_name TEXT,email TEXT,stripe_customer_id TEXT,subscription_plan TEXT)")
           (jdbc/execute! db ["INSERT INTO members VALUES (1,'Member',NULL,'member@example.org','cus_example',NULL)"])
-          (doseq [sql (str/split (slurp (io/resource "migrations/006-slack-notifications.up.sql")) #";") :when (not (str/blank? sql))]
+          (doseq [migration ["006-slack-notifications" "008-restore-cashflow"]
+                  sql (str/split (slurp (io/resource (str "migrations/" migration ".up.sql"))) #";")
+                  :when (not (str/blank? sql))]
             (jdbc/db-do-commands db sql))
           (let [app (jetty/run-jetty (ig/init-key :app/handler {:profile :test :db db :stripe-webhook-secret signatures/secret}) {:port 0 :join? false})
                 post (fn [event]
@@ -50,9 +52,14 @@
               (is (= "price_annual" (plan)))
               (is (= 200 (post created)))
               (is (= 1 (count-rows)))
+              (is (= 1 (:n (first (jdbc/query db ["SELECT count(*) AS n FROM cashflow_stripe_events"])))))
               (is (= 200 (post scheduled)))
               (is (= "price_annual" (plan)) "Scheduling cancellation retains membership")
               (is (= 2 (count-rows)))
+              (is (= 200 (post {:id "evt_cashflow_charge" :type "charge.succeeded"
+                                :data {:object {:id "ch_example"}}})))
+              (is (= 2 (count-rows)) "Cashflow-only events do not notify Slack")
+              (is (= 1 (:n (first (jdbc/query db ["SELECT count(*) AS n FROM cashflow_stripe_events WHERE id='evt_cashflow_charge'"])))))
               (is (= 200 (post (assoc-in (assoc scheduled :id "evt_metadata") [:data :previous_attributes] {:metadata {}}))))
               (is (= 2 (count-rows)))
               (let [renewal (-> (fixtures/event "updated"

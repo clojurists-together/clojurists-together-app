@@ -5,6 +5,7 @@
             [clojure.string :as str]
             [honey.sql :as sql]
             [org.clojuriststogether.app.slack :as slack]
+            [org.clojuriststogether.app.cashflow-sync :as cashflow-sync]
             [org.clojuriststogether.app.spec :as specs])
   (:import (com.stripe.net Webhook)))
 
@@ -79,12 +80,12 @@
                           id (get payload :id)]
                       (prn "Handling" webhook-type)
                       (try
-                        (if (slack/event-types webhook-type)
-                          (jdbc/with-db-transaction [tx db]
+                        (jdbc/with-db-transaction [tx db]
+                          (when (slack/event-types webhook-type)
                             (when (not= webhook-type "customer.created")
                               (handle-subscription-event tx payload))
                             (slack/enqueue! tx payload))
-                          (prn "Ignoring webhook" {:webhook-type webhook-type}))
+                          (cashflow-sync/enqueue! tx payload))
                         (response/ok {:type webhook-type
                                       :id id
                                       :status "accepted"})

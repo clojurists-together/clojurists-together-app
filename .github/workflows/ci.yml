@@ -23,6 +23,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      CASHFLOW_SYNC_TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/app_test?user=app_test&password=app_test
       SLACK_TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/app_test?user=app_test&password=app_test
     steps:
       - uses: actions/checkout@v7
