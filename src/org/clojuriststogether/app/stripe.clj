@@ -39,8 +39,8 @@
                     (if (get-in s [:items :has_more])
                       (forecast-list "subscription_items" {"subscription" (:id s)})
                       (get-in s [:items :data]))))
-        (remove #(#{"canceled" "incomplete_expired"} (:status %))
-                (forecast-list "subscriptions" {"expand[]" ["data.customer" "data.latest_invoice" "data.schedule"]}))))
+        (forecast-list "subscriptions" {"status" "all"
+                                        "expand[]" ["data.customer" "data.latest_invoice" "data.schedule"]})))
 
 (defn charge-receipt [charge]
   ;; Include receipts from subscriptions that have since been cancelled, and from

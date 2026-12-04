@@ -253,3 +253,14 @@ button.receipt-action:focus-visible {
 .text-left {
   text-align: left;
 }
+
+.member-status {
+  display: inline-block;
+  margin-top: .25rem;
+  padding: .1rem .4rem;
+  border-radius: 3px;
+  background: #fff0d5;
+  color: #765018;
+  font-size: .75rem;
+  font-weight: 600;
+}

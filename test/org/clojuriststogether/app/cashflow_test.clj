@@ -232,3 +232,43 @@
   (let [f (-> (cf/forecast [member] [] (YearMonth/of 2026 1) 12 {})
               (cf/with-actuals [member] [{:customer "cus_1" :created (epoch "2026-01-01T00:00:00Z") :currency "usd" :net 2000}]))]
     (is (= 0 (:mrr (first (:rows f)))))))
+
+(deftest subscription-state-on-historical-rows
+  (let [company (assoc member :member_type "company" :organization_name "Example company")
+        now (Instant/parse "2026-03-15T00:00:00Z")
+        opts {:as-of now :start (YearMonth/of 2026 1) :horizon 3}
+        history [{:customer "cus_1" :created (epoch "2026-01-20T00:00:00Z") :currency "usd" :net 1800}]]
+    (doseq [[status label] [["active" nil] ["past_due" "Past due"] ["canceled" "Canceled"]
+                            ["unpaid" "Unpaid"] ["trialing" "Trialing"]]]
+      (let [s (assoc subscription :status status :trial_end (epoch "2026-03-31T12:00:00Z"))
+            f (-> (cf/forecast [company] [s] (:start opts) 3 {} opts)
+                  (cf/with-actuals [company] history))
+            row (first (:rows f))
+            html (page/page f opts now)]
+        (is (= label (:subscription-state row)))
+        (is (= 1800 (first (:values row))))
+        (is (= (boolean label) (.contains html "class=\"member-status\"")))
+        (when label (is (.contains html (str ">" label "</small>"))))
+        (when (= status "canceled")
+          (is (= [1800 0 0] (:values row)))
+          (is (zero? (:mrr row)))
+          (is (empty? (:warnings f))))
+        (with-open [workbook (XSSFWorkbook. (ByteArrayInputStream. (xlsx/workbook f now)))]
+          (is (= (str "Example company" (when label (str " — " label)))
+                 (.getStringCellValue (.getCell (.getRow (.getSheet workbook "Cashflow") 4) 0)))))))))
+
+(deftest subscription-state-prefers-current-subscriptions
+  (let [canceled (assoc subscription :id "sub_old" :status "canceled")]
+    (is (nil? (cf/subscription-state [canceled subscription])))
+    (is (= "Past due" (cf/subscription-state [canceled (assoc subscription :status "past_due")])))
+    (is (= "Past due" (cf/subscription-state [subscription (assoc subscription :status "past_due")])))
+    (is (= "Cancellation scheduled" (cf/subscription-state [(assoc subscription :cancel_at_period_end true)])))
+    (is (= "Cancellation scheduled" (cf/subscription-state [(assoc subscription :cancel_at 1800000000)])))
+    (is (= "Canceled" (cf/subscription-state [(assoc canceled :cancel_at_period_end true)])))))
+
+(deftest stripe-loads-ended-subscriptions-for-status
+  (with-redefs [stripe/forecast-list (fn [path params]
+                                       (is (= "subscriptions" path))
+                                       (is (= "all" (get params "status")))
+                                       [(assoc subscription :status "canceled")])]
+    (is (= "canceled" (:status (first (stripe/subscriptions)))))))

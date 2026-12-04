@@ -55,6 +55,8 @@
          (when member
            [:small.member-mrr.muted {:title "Current monthly recurring revenue, after recurring discounts and before Stripe fees. Cancellation scenarios do not change this reference amount."}
             (mrr-label currency (:mrr member))])]
+        (when-let [state (:subscription-state member)]
+          [:div [:small.member-status (hu/escape-html state)]])
         (when (:cancel-month member)
           [:div [:small.muted (str "Simulated cancellation: " (:cancel-month member) " ")]
            [:button.receipt-action {:type "button" :data-input (str "cancel-" (:id member))
@@ -102,7 +104,7 @@
       [:head [:meta {:charset "utf-8"}] [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
        [:title "Cashflow forecast · Clojurists Together"]
        [:script {:src "/js/cashflow.js?v=1" :defer true}]
-       [:link {:rel "stylesheet" :href "/css/cashflow.css?v=2"}]]
+       [:link {:rel "stylesheet" :href "/css/cashflow.css?v=3"}]]
       [:body
        [:nav [:a {:href "/manage"} "← Manage account"]]
        [:h1 "Cashflow forecast"]
@@ -201,7 +203,7 @@
            :headers (cond-> {"Content-Type" "text/html; charset=utf-8" "Retry-After" "5" "Cache-Control" "no-store"}
                       (not export?) (assoc "Refresh" "5"))
            :body (hiccup/html [:html [:head [:title "Loading cashflow"]
-                                      [:link {:rel "stylesheet" :href "/css/cashflow.css?v=2"}]]
+                                      [:link {:rel "stylesheet" :href "/css/cashflow.css?v=3"}]]
                                [:body [:h1 "Loading cashflow"] [:p (.getMessage e)]
                                 (when export? [:p "Return to the forecast and retry the export once loading finishes."])]])}
           ::invalid {:status 400 :body (.getMessage e)}

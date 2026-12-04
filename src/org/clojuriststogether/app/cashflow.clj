@@ -160,19 +160,37 @@
                                 (update acc month (fnil + 0) (- gross fee))) acc))) {} dates)]
     (mapv #(get amounts % 0) months)))
 
+(defn ended-subscription? [subscription]
+  (contains? #{"canceled" "incomplete_expired"} (:status subscription)))
+
+(defn subscription-state [subscriptions]
+  (let [current (remove ended-subscription? subscriptions)
+        relevant (if (seq current) current subscriptions)
+        labels (mapcat (fn [s]
+                         (cond-> []
+                           (and (:status s) (not= "active" (:status s)))
+                           (conj (str/capitalize (str/replace (:status s) "_" " ")))
+                           (and (not (ended-subscription? s))
+                                (or (:cancel_at_period_end s) (:cancel_at s)))
+                           (conj "Cancellation scheduled"))) relevant)]
+    (when (seq labels) (str/join ", " (sort (distinct labels))))))
+
 (defn forecast
   ([members subscriptions start horizon cancellations]
    (forecast members subscriptions start horizon cancellations {}))
   ([members subscriptions start horizon cancellations opts]
    (let [months (mapv #(.plusMonths ^YearMonth start %) (range horizon))
          by-customer (group-by :stripe_customer_id members)
+         states (into {} (for [[key subscriptions] (group-by (fn [s]
+                                                               [(:customer s) (get-in s [:items :data 0 :plan :currency])]) subscriptions)]
+                           [key (subscription-state subscriptions)]))
          classified (mapv (fn [s]
                             (let [matches (get by-customer (:customer s))
                                   member (first matches)]
                               {:subscription s :member member
                                :reason (or (when (not= 1 (count matches)) "customer has no unique member match")
                                            (when-not (#{"developer" "company"} (:member_type member)) "unknown member type")
-                                           (unsupported s))})) subscriptions)
+                                           (unsupported s))})) (remove ended-subscription? subscriptions))
          mrr (into {} (for [[key items] (group-by (fn [{:keys [subscription member]}]
                                                     [(:id member) (get-in subscription [:items :data 0 :plan :currency])])
                                                   (filter :member classified))
@@ -186,13 +204,14 @@
                 {:id (:id member) :type (:member_type member) :currency currency :customer (:stripe_customer_id member)
                  :name (if (= "company" (:member_type member))
                          (or (not-empty (:organization_name member)) (:person_name member)) (:person_name member))
+                 :subscription-state (get states [(:stripe_customer_id member) currency])
                  :mrr (get mrr [(:id member) currency] 0)
                  :cancel-month (get cancellations (:id member))
                  :baseline (apply mapv + (map #(receipts (:subscription %) months nil opts) items))
                  :values (apply mapv + (map #(receipts (:subscription %) months (get cancellations (:id member)) opts) items))})
          mask-past (fn [values] (mapv (fn [month value]
                                         (when-not (and (:as-of opts) (.isBefore ^YearMonth month (YearMonth/from (.atZone ^Instant (:as-of opts) ZoneOffset/UTC)))) value)) months values))]
-     {:months months :options opts :mrr mrr
+     {:months months :options opts :mrr mrr :subscription-states states
       :rows (mapv #(-> % (update :baseline mask-past) (update :values mask-past)) rows)
       :warnings (mapv (fn [{:keys [subscription member reason]}]
                         (warning subscription member reason (or (:as-of opts) (Instant/now))))
@@ -214,6 +233,7 @@
                         :type (if (#{"developer" "company"} (:member_type member)) (:member_type member) "other")
                         :name (or (not-empty (:organization_name member)) (:person_name member)
                                   (:customer-name (first payments)) "Unmatched Stripe customer")
+                        :subscription-state (get (:subscription-states forecast) [customer currency])
                         :actuals (mapv #(get amounts % 0) months)}))
         existing (into {} (map (juxt (juxt :id :currency) identity) (:rows forecast)))
         combined (reduce (fn [rows row]

@@ -20,7 +20,7 @@
                      [(with-meta (into ["Developer members" (str/upper-case currency)]
                                        (map #(cf/major currency %) (cf/total developers :values (count months)))) {:detail true})]
                      (for [member companies]
-                       (with-meta (into [(:name member) (str/upper-case currency)]
+                       (with-meta (into [(str (:name member) (when-let [state (:subscription-state member)] (str " — " state))) (str/upper-case currency)]
                                         (map #(cf/major currency %) (:values member))) {:detail true}))
                      (when (seq other)
                        [(with-meta (into ["Other subscription receipts" (str/upper-case currency)]
