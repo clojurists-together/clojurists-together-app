@@ -9,5 +9,5 @@ signature=$(printf '%s.' "$timestamp" | cat - "$payload" | openssl dgst -sha256 
 # --data-binary because -d strips newlines, which would invalidate the signature.
 curl -sS -X POST --data-binary @"$payload" \
   -H "Stripe-Signature: t=$timestamp,v1=$signature" \
-  "http://localhost:${PORT:-3000}/webhook/stripe"
+  "http://localhost:${PORT:-8787}/webhook/stripe"
 echo

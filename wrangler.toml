@@ -1,0 +1,30 @@
+name = "clojurists-together-app-dev"
+main = "dist/worker/main.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[build]
+command = "npx shadow-cljs release worker"
+watch_dir = "src"
+
+[assets]
+directory = "public"
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[vars]
+APP_ENV = "dev"
+CASHFLOW_SYNC = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clojurists-together-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
