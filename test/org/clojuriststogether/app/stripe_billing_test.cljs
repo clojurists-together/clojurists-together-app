@@ -147,8 +147,8 @@
                 (recurring-price (js/decodeURIComponent (last (str/split path #"/"))))))
             (fn [requests]
               (p/doseq [[path id] (for [path ["/register/developer" "/register/company"]
-                                         id ["plan_legacy-monthly2" "plan_legacy_monthly2" "plan_x?expand[]=customer"]]
-                                     [path id])]
+                                        id ["plan_legacy-monthly2" "plan_legacy_monthly2" "plan_x?expand[]=customer"]]
+                                    [path id])]
                 (p/let [response (routes/handle (assoc sys :db nil)
                                                 (tu/request :get path :query (str "plan=" (js/encodeURIComponent id))))]
                   (is (= 200 (:status response)))

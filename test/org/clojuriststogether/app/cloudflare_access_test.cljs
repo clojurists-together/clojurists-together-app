@@ -170,8 +170,8 @@
          (tu/finish
           (p/do
             (p/doseq [[profile cfg] (for [profile [:prod nil :unknown]
-                                         cfg [nil {} {:issuer issuer} {:audience "aud"}]]
-                                     [profile cfg])]
+                                          cfg [nil {} {:issuer issuer} {:audience "aud"}]]
+                                      [profile cfg])]
               (p/let [result (((access/middleware profile cfg) ok) {})]
                 (is (= 503 (:status result)))))
             (p/doseq [profile [:dev :staging :test]]
@@ -193,38 +193,38 @@
 
 (deftest both-routes-still-require-member-session-and-current-admin-role
   (async done
-    (let [db (test-db/fresh-db)
-          runs (atom 0)
-          original cashflow/handler]
-      (test-db/exec! db "INSERT INTO members (id, email, person_name, member_type, stripe_customer_id, is_admin) VALUES (1, 'admin@example.org', 'Admin', 'developer', 'cus_admin', 1)")
-      (set! cashflow/handler (fn [_ _ _] (swap! runs inc) (p/resolved {:status 200 :body "report"})))
-      (tu/finish
-       (-> (p/let [[first-key] @rsa-keys
-                   jwt (token first-key)
-                   cookie (session-cookie 1)]
-             (with-jwks
-               (fn [_]
-                 (let [sys {:db db :profile :test :cloudflare-access config}
-                       respond (fn [path headers] (routes/handle sys (tu/request :get path :headers headers)))
-                       headers {"cf-access-jwt-assertion" jwt "cookie" cookie}]
-                   (p/doseq [path ["/admin/cashflow" "/admin/cashflow.xlsx"]]
-                     (test-db/exec! db "UPDATE members SET is_admin = 1")
-                     (p/let [no-jwt (respond path {"cookie" cookie "cf-access-authenticated-user-email" "admin@example.org"})
-                             forged (respond path (assoc headers "cf-access-jwt-assertion" "forged"))
-                             logged-out (respond path (dissoc headers "cookie"))
-                             admin (respond path headers)
-                             _ (test-db/exec! db "UPDATE members SET is_admin = 0")
-                             revoked (respond path headers)]
-                       (is (= 403 (:status no-jwt)))
-                       (is (= 403 (:status forged)))
-                       (is (= 302 (:status logged-out)))
-                       (is (re-find #"/login$" (get-in logged-out [:headers "Location"])))
-                       (is (= 200 (:status admin)))
-                       (is (= 403 (:status revoked)))
-                       (is (= "no-store" (get-in revoked [:headers "Cache-Control"])))))))))
-           (p/then (fn [_] (is (= 2 @runs))))
-           (p/finally (fn [] (set! cashflow/handler original))))
-       done))))
+         (let [db (test-db/fresh-db)
+               runs (atom 0)
+               original cashflow/handler]
+           (test-db/exec! db "INSERT INTO members (id, email, person_name, member_type, stripe_customer_id, is_admin) VALUES (1, 'admin@example.org', 'Admin', 'developer', 'cus_admin', 1)")
+           (set! cashflow/handler (fn [_ _ _] (swap! runs inc) (p/resolved {:status 200 :body "report"})))
+           (tu/finish
+            (-> (p/let [[first-key] @rsa-keys
+                        jwt (token first-key)
+                        cookie (session-cookie 1)]
+                  (with-jwks
+                    (fn [_]
+                      (let [sys {:db db :profile :test :cloudflare-access config}
+                            respond (fn [path headers] (routes/handle sys (tu/request :get path :headers headers)))
+                            headers {"cf-access-jwt-assertion" jwt "cookie" cookie}]
+                        (p/doseq [path ["/admin/cashflow" "/admin/cashflow.xlsx"]]
+                          (test-db/exec! db "UPDATE members SET is_admin = 1")
+                          (p/let [no-jwt (respond path {"cookie" cookie "cf-access-authenticated-user-email" "admin@example.org"})
+                                  forged (respond path (assoc headers "cf-access-jwt-assertion" "forged"))
+                                  logged-out (respond path (dissoc headers "cookie"))
+                                  admin (respond path headers)
+                                  _ (test-db/exec! db "UPDATE members SET is_admin = 0")
+                                  revoked (respond path headers)]
+                            (is (= 403 (:status no-jwt)))
+                            (is (= 403 (:status forged)))
+                            (is (= 302 (:status logged-out)))
+                            (is (re-find #"/login$" (get-in logged-out [:headers "Location"])))
+                            (is (= 200 (:status admin)))
+                            (is (= 403 (:status revoked)))
+                            (is (= "no-store" (get-in revoked [:headers "Cache-Control"])))))))))
+                (p/then (fn [_] (is (= 2 @runs))))
+                (p/finally (fn [] (set! cashflow/handler original))))
+            done))))
 
 (deftest unconfigured-production-admin-does-not-disable-public-routes
   (async done

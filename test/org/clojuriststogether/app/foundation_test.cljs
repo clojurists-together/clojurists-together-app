@@ -18,13 +18,13 @@
 
 (deftest d1-adapter-round-trips-members
   (async done
-    (let [d (test-db/fresh-db)]
-      (-> (p/let [_ (db/execute! d ["INSERT INTO members (email, person_name, member_type, stripe_customer_id, is_admin) VALUES (?,?,?,?,?)" "A@Example.com" "A" "developer" "cus_1" true])
-                  member (db/query-one d ["SELECT * FROM members WHERE email = ?" "a@example.COM"])
-                  [[inserted]] (db/batch! d [["INSERT INTO login_links (id, member_id) VALUES (?,?) RETURNING id, expires_at > created_at AS later" "abc" (:id member)]])]
-            (is (= true (:is_admin member)))
-            (is (= false (:founding_member member)))
-            (is (= {:id "abc" :later 1} inserted))
-            (is (re-matches #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z" (:created_at member))))
-          (p/catch (fn [e] (is (nil? e))))
-          (p/finally done)))))
+         (let [d (test-db/fresh-db)]
+           (-> (p/let [_ (db/execute! d ["INSERT INTO members (email, person_name, member_type, stripe_customer_id, is_admin) VALUES (?,?,?,?,?)" "A@Example.com" "A" "developer" "cus_1" true])
+                       member (db/query-one d ["SELECT * FROM members WHERE email = ?" "a@example.COM"])
+                       [[inserted]] (db/batch! d [["INSERT INTO login_links (id, member_id) VALUES (?,?) RETURNING id, expires_at > created_at AS later" "abc" (:id member)]])]
+                 (is (= true (:is_admin member)))
+                 (is (= false (:founding_member member)))
+                 (is (= {:id "abc" :later 1} inserted))
+                 (is (re-matches #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z" (:created_at member))))
+               (p/catch (fn [e] (is (nil? e))))
+               (p/finally done)))))

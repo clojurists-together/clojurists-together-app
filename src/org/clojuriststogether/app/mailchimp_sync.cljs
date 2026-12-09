@@ -323,6 +323,6 @@ Clojurists Together
         :from "hi@clojuriststogether.org"
         :subject "Your Clojurists Together email address"
         :body (gstring/format notice-text
-                      (or (clean (:preferred_name member)) "there")
-                      from to to
-                      (address-use member))}))))
+                              (or (clean (:preferred_name member)) "there")
+                              from to to
+                              (address-use member))}))))

@@ -1,0 +1,2 @@
+{:indent-line-comments? true
+ :paths ["src" "test" "shadow-cljs.edn"]}

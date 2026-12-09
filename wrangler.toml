@@ -28,3 +28,27 @@ binding = "DB"
 database_name = "clojurists-together-dev"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+[env.staging]
+name = "clojurists-together-app-staging"
+workers_dev = true
+vars = { APP_ENV = "staging", CASHFLOW_SYNC = "true" }
+version_metadata = { binding = "CF_VERSION_METADATA" }
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "clojurists-together-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[env.production]
+name = "clojurists-together-app"
+workers_dev = false
+vars = { APP_ENV = "prod", CASHFLOW_SYNC = "true", APP_URL = "https://members.clojuriststogether.org" }
+version_metadata = { binding = "CF_VERSION_METADATA" }
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "clojurists-together"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

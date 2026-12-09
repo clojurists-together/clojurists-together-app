@@ -12,11 +12,11 @@
 
 (defn main [& [command & args]]
   (let [local? (some #{"--local"} args)
-        database (or (env "D1_DATABASE") "clojurists-together")]
+        wrangler-env (or (env "WRANGLER_ENV") "production")]
     (if-let [run (commands command)]
       (-> (p/do (run {:env env
                       :args (remove #{"--local"} args)
-                      :read-members #(mailchimp-dry-run/d1-members {:database database :local? local?})}))
+                      :read-members #(mailchimp-dry-run/d1-members {:wrangler-env wrangler-env :local? local?})}))
           (p/then (fn [code] (set! (.-exitCode js/process) code)))
           (p/catch (fn [e]
                      (js/console.error (if (ex-data e) (ex-message e) e))

@@ -21,11 +21,13 @@
   (str "SELECT id, email, updates_email, invoicing_email, person_name, preferred_name, member_type, "
        "stripe_customer_id, subscription_plan, organization_name FROM members ORDER BY id"))
 
-(defn d1-members [{:keys [database local?]}]
-  (let [output (try
+(defn d1-members [{:keys [wrangler-env local?]}]
+  (let [database (if local? "local dev" wrangler-env)
+        output (try
                  (child-process/execFileSync
                   "npx"
-                  #js ["wrangler" "d1" "execute" database (if local? "--local" "--remote") "--json" "--command" members-sql]
+                  (into-array (concat ["wrangler" "d1" "execute" "DB" "--json" "--command" members-sql]
+                                      (if local? ["--local"] ["--remote" "--env" wrangler-env])))
                   #js {:encoding "utf8" :maxBuffer (* 64 1024 1024) :stdio #js ["inherit" "pipe" "inherit"]})
                  (catch :default ^js e
                    (let [reason (try (get-in (json/parse (.-stdout e)) [:error :text]) (catch :default _ nil))]

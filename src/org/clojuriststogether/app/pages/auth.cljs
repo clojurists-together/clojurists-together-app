@@ -418,10 +418,10 @@
                                      {"email" email "name" (if company? org-name name)})
             member (db/query-one (:db sys)
                                  (if company?
-                                     ["INSERT INTO members (email, preferred_name, person_name, member_type, stripe_customer_id, organization_name, organization_url, invoicing_email, updates_email) VALUES (?, ?, ?, 'company', ?, ?, ?, ?, ?) RETURNING id"
-                                      email preferred-name name (:id customer) org-name org-url (blank->nil invoicing-email) (blank->nil updates-email)]
-                                     ["INSERT INTO members (email, person_name, preferred_name, member_type, stripe_customer_id) VALUES (?, ?, ?, 'developer', ?) RETURNING id"
-                                      email name preferred-name (:id customer)]))
+                                   ["INSERT INTO members (email, preferred_name, person_name, member_type, stripe_customer_id, organization_name, organization_url, invoicing_email, updates_email) VALUES (?, ?, ?, 'company', ?, ?, ?, ?, ?) RETURNING id"
+                                    email preferred-name name (:id customer) org-name org-url (blank->nil invoicing-email) (blank->nil updates-email)]
+                                   ["INSERT INTO members (email, person_name, preferred_name, member_type, stripe_customer_id) VALUES (?, ?, ?, 'developer', ?) RETURNING id"
+                                    email name preferred-name (:id customer)]))
             price (retrieve-price-memo sys plan)
             checkout (checkout-session sys (:id customer) (:id price))]
       (assoc (checkout-response checkout) :session {:member-id (:id member)}))))
