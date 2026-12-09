@@ -117,7 +117,7 @@
   (request {:secret-key api-key} :post (str "customers/" customer-id) {"email" email}))
 
 (defn notification-object [stripe kind id]
-  (request stripe :get (str (case kind :customer "customers/" :price "prices/" :product "products/") id) {}))
+  (request stripe :get (str (case kind :customer "customers/" :price "prices/" :product "products/") id) {} :timeout-ms 10000))
 
 (def ^:private encoder (js/TextEncoder.))
 

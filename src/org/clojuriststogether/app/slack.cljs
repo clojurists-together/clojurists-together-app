@@ -266,12 +266,14 @@
   (str (if (instance? ExceptionInfo e) "ExceptionInfo" (or (some-> e .-name) "Error"))
        (when-let [status (:status (ex-data e))] (str " HTTP " status))))
 
+(def ^:private lease-sql "strftime('%Y-%m-%dT%H:%M:%fZ','now','+300 seconds')")
+
 (defn deliver-once! [sys url]
   (let [db (:db sys)]
-    (p/let [rows (db/query db [(str "UPDATE stripe_slack_notifications SET retry_at=" retry-at-sql
+    (p/let [rows (db/query db [(str "UPDATE stripe_slack_notifications SET retry_at=" lease-sql
                                     " WHERE event_id IN (SELECT event_id FROM stripe_slack_notifications"
                                     " WHERE delivered_at IS NULL AND retry_at<=" db/now-sql
-                                    " ORDER BY received_at LIMIT 20)"
+                                    " ORDER BY received_at LIMIT 5)"
                                     " RETURNING event_id,payload,message,received_at")])]
       (p/doseq [{:keys [event_id payload] cached :message} (sort-by :received_at rows)]
         (-> (p/let [body (if cached (json/parse cached) (message sys (json/parse payload)))
