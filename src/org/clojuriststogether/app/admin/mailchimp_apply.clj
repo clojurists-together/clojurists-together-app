@@ -73,7 +73,7 @@
                             (run-ops! {:set-stripe-email #(stripe/set-customer-email! stripe-key (:contact %) (:to %))}
                                       changes)))]
       (when (flags "--send-notices")
-        (send-notices! (email/map->SendgridEmailService {:api-key (dry-run/required-env "SENDGRID_API_KEY")})
+        (send-notices! (email/map->ResendEmailService {:api-key (dry-run/required-env "RESEND_API_KEY")})
                        notices
                        failed-emails)
         (println "Notices attempted:" (count (remove #(contains? failed-emails (:to %)) notices))))

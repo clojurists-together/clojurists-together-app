@@ -9,7 +9,7 @@ lein migrate
 Setup a `.envrc` file with the following info:
 
 ```
-SENDGRID_API_KEY=
+RESEND_API_KEY=
 SESSION_COOKIE_KEY=
 JDBC_DATABASE_URL= # If you want to use a different dev db to the default set in config.edn
 STRIPE_SECRET_KEY=
@@ -36,7 +36,7 @@ Brings Mailchimp in line with the app. Run the dry run first, because this one c
 lein run -m org.clojuriststogether.app.admin.mailchimp-apply
 ```
 
-`--send-notices` also emails members whose mailing address changed, and needs `SENDGRID_API_KEY`. `--stripe` also updates Stripe customer emails to the app's billing email, and needs `STRIPE_SECRET_KEY`. The run stops before changing anything if there are no members with a plan, or if it would remove the `Member` tag more than 25 times. A failed change is logged and retried on the next run.
+`--send-notices` also emails members whose mailing address changed, and needs `RESEND_API_KEY`. `--stripe` also updates Stripe customer emails to the app's billing email, and needs `STRIPE_SECRET_KEY`. The run stops before changing anything if there are no members with a plan, or if it would remove the `Member` tag more than 25 times. A failed change is logged and retried on the next run.
 
 ## Testing webhooks
 
