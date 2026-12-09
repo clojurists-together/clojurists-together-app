@@ -1,0 +1,14 @@
+{:source-paths ["src" "test"]
+ :dependencies [[funcool/promesa "12.0.1"]]
+ :builds
+ {:worker {:target :esm
+           :runtime :custom
+           :output-dir "dist/worker"
+           :modules {:main {:exports {default org.clojuriststogether.app.worker/handlers}}}
+           :compiler-options {:optimizations :simple}}
+  :cli {:target :node-script
+        :main org.clojuriststogether.app.cli/main
+        :output-to "out/cli.cjs"}
+  :test {:target :node-test
+         :output-to "out/test.cjs"
+         :ns-regexp "-test$"}}}

@@ -1,0 +1,20 @@
+{
+  "name": "clojurists-together-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "shadow-cljs release worker",
+    "dev": "shadow-cljs compile worker && wrangler dev --test-scheduled",
+    "test": "shadow-cljs compile test && node out/test.cjs",
+    "deploy:staging": "wrangler deploy --env staging",
+    "deploy:production": "wrangler deploy --env production"
+  },
+  "devDependencies": {
+    "shadow-cljs": "3.6.0",
+    "wrangler": "4.172.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261207.1": true
+  }
+}
