@@ -183,6 +183,7 @@
           [notice :as all] (sync/notices [app] (sync/plan [app] [contact]))]
       (is (= 1 (count all)))
       (is (= "new@example.com" (:to notice)))
+      (is (= [1 "developer"] ((juxt :member-id :member-type) notice)))
       (is (= "hi@clojuriststogether.org" (:from notice)))
       (is (re-find #"Mailing list had: ada@example.com" (:body notice)))
       (is (re-find #"Our membership records show: new@example.com" (:body notice)))

@@ -317,6 +317,8 @@ Clojurists Together
            :let [[from to] (get moves (:id member))]
            :when to]
        {:to (:email member)
+        :member-id (:id member)
+        :member-type (:member_type member)
         :from "hi@clojuriststogether.org"
         :subject "Your Clojurists Together email address"
         :body (format notice-text

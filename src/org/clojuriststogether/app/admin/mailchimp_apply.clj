@@ -42,13 +42,17 @@
                op)))
          ops)))
 
-(defn- send-notices! [email-service notices failed-emails]
-  (doseq [notice notices
-          :when (not (contains? failed-emails (:to notice)))]
+(defn notices-to-send [notices failed-emails member-type]
+  (cond->> (remove #(contains? failed-emails (:to %)) notices)
+    member-type (filter #(= member-type (:member-type %)))))
+
+(defn- send-notices! [email-service notices]
+  (doseq [notice notices]
     (try
       (email/send email-service notice)
+      (println "Sent notice for member" (:member-id notice))
       (catch Exception e
-        (println "Failed to send a notice" (.getMessage e))))))
+        (println "Failed to send notice for member" (:member-id notice) (.getMessage e))))))
 
 (defn -main [& args]
   (let [flags (set args)
@@ -72,11 +76,10 @@
                             (println "Stripe emails to change:" (count changes))
                             (run-ops! {:set-stripe-email #(stripe/set-customer-email! stripe-key (:contact %) (:to %))}
                                       changes)))]
-      (when (flags "--send-notices")
+      (when (or (flags "--send-notices") (flags "--send-developer-notices"))
         (send-notices! (email/map->ResendEmailService {:api-key (dry-run/required-env "RESEND_API_KEY")})
-                       notices
-                       failed-emails)
-        (println "Notices attempted:" (count (remove #(contains? failed-emails (:to %)) notices))))
+                       (notices-to-send notices failed-emails
+                                        (when (flags "--send-developer-notices") "developer"))))
       (println "Applied:" (- (count runnable) (count failed))
                "| failed:" (count failed)
                "| left for review:" (count (filter #(= :review (:disposition %)) ops)))
