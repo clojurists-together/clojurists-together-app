@@ -1,5 +1,6 @@
 name = "clojurists-together-app-dev"
 main = "dist/worker/main.js"
+account_id = "9fdd3fd7dcb248d8d160b693c476ee03"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
@@ -38,7 +39,7 @@ version_metadata = { binding = "CF_VERSION_METADATA" }
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "clojurists-together-staging"
-database_id = "ff7a4852-a413-48be-b331-99059e7732fe"
+database_id = "4b9c6b48-de62-46ce-9349-3aa2ff5827db"
 migrations_dir = "migrations"
 
 [env.production]
@@ -50,5 +51,5 @@ version_metadata = { binding = "CF_VERSION_METADATA" }
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "clojurists-together"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "09fa95a5-395d-4778-8cdd-44ab6016720c"
 migrations_dir = "migrations"
