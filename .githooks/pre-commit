@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.clj' '*.edn')
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.cljs' '*.edn')
 [ -z "$staged" ] && exit 0
 
 partial=$(git diff --name-only -- $staged)
@@ -11,5 +11,5 @@ if [ -n "$partial" ]; then
   exit 1
 fi
 
-lein cljfmt fix $staged
+bin/cljfmt fix $staged
 git add -- $staged
