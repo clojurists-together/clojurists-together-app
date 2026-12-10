@@ -37,6 +37,14 @@
                (p/catch (fn [e] (is (nil? e))))
                (p/finally done)))))
 
+(deftest notices-skip-failed-members-and-can-be-limited-to-developers
+  (let [notices [{:to "dev@example.com" :member-type "developer"}
+                 {:to "co@example.com" :member-type "company"}
+                 {:to "failed@example.com" :member-type "developer"}]
+        failed #{"failed@example.com"}]
+    (is (= ["dev@example.com" "co@example.com"] (map :to (apply/notices-to-send notices failed nil))))
+    (is (= ["dev@example.com"] (map :to (apply/notices-to-send notices failed "developer"))))))
+
 (def member
   {:id 1 :email "ada@example.com" :updates_email nil :invoicing_email nil :person_name "Ada Lovelace"
    :preferred_name "Ada" :member_type "developer" :stripe_customer_id "cus_ada"
@@ -131,7 +139,7 @@
 
 (deftest missing-env-stops-before-reading-members
   (let [read? (atom false)]
-    (doseq [[main args] [[dry-run/main []] [apply/main ["--stripe"]] [apply/main ["--send-notices"]]]]
+    (doseq [[main args] [[dry-run/main []] [apply/main ["--stripe"]] [apply/main ["--send-notices"]] [apply/main ["--send-developer-notices"]]]]
       (is (thrown-with-msg? js/Error #"^Set (MAILCHIMP_API_KEY|STRIPE_SECRET_KEY|RESEND_API_KEY)$"
                             (main {:env (if (= [] args) {} env) :args args :read-members #(reset! read? true)}))))
     (is (false? @read?))))

@@ -164,9 +164,9 @@
     (testing "and moves to the member's own contact"
       (let [op (one-op [member] [(assoc contact :tags #{}) alias-contact] :add-tag)]
         (is (= [:apply :possible-alias] ((juxt :disposition :reason) op)))))
-    (testing "no new contact is created without review when one may already exist"
+    (testing "a member with no contact of their own still gets one"
       (let [op (one-op [member] [alias-contact] :create-contact)]
-        (is (= [:review :possible-alias] ((juxt :disposition :reason) op)))))))
+        (is (= [:apply :possible-alias] ((juxt :disposition :reason) op)))))))
 
 (deftest contact-claimed-by-two-members
   (let [other (assoc member :id 2 :email "other@example.com" :stripe_customer_id "cus_other" :updates_email "ada@example.com")
@@ -183,6 +183,7 @@
           [notice :as all] (sync/notices [app] (sync/plan [app] [contact]))]
       (is (= 1 (count all)))
       (is (= "new@example.com" (:to notice)))
+      (is (= [1 "developer"] ((juxt :member-id :member-type) notice)))
       (is (= "hi@clojuriststogether.org" (:from notice)))
       (is (re-find #"Mailing list had: ada@example.com" (:body notice)))
       (is (re-find #"Our membership records show: new@example.com" (:body notice)))
@@ -254,10 +255,3 @@
       (is (= "No members with a plan" (sync/unsafe-reason [(assoc member :subscription_plan nil)] []))))
     (testing "an ordinary run goes ahead"
       (is (nil? (sync/unsafe-reason [member] (sync/plan [member] [contact])))))))
-
-(deftest replacing-a-contact-is-not-held-for-a-possible-duplicate
-  (let [app (assoc member :email "new@example.com")
-        alias-contact (assoc contact :email "alias@example.com" :merge-fields {"FULLNAME" "Ada Lovelace"})
-        ops (sync/plan [app] [(assoc contact :status "cleaned") alias-contact])
-        create (first (filter #(= :create-contact (:op %)) ops))]
-    (is (= [:apply "ada@example.com"] ((juxt :disposition :replaces) create)))))

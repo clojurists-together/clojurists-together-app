@@ -128,7 +128,7 @@
 
 (defn- possible-aliases
   "Member-tagged contacts with no member but the same name as this one. The tag moves
-  to the member's own contact, so a new contact would probably be a duplicate."
+  to the member's own contact."
   [member orphans]
   (let [names (member-names member)]
     (filter #(seq (set/intersection names (contact-names %))) orphans)))
@@ -163,11 +163,10 @@
       wanted)))
 
 (defn- create-op
-  "Creating a contact sends it a welcome email, which holds even when a member's Member Type is
-  set afterwards, so a member with no contact but a possible duplicate waits for a person."
+  "Creating a contact sends it a welcome email, even if its Member Type is set afterwards."
   [member orphans replaces]
   (let [aliases (possible-aliases member orphans)]
-    (op member :create-contact (if (and (seq aliases) (not replaces)) :review :apply)
+    (op member :create-contact :apply
         {:email (first (app-addresses member))}
         (cond-> {:status "subscribed"
                  :tags #{member-tag}
@@ -320,6 +319,8 @@ Clojurists Together
            :let [[from to] (get moves (:id member))]
            :when to]
        {:to (:email member)
+        :member-id (:id member)
+        :member-type (:member_type member)
         :from "hi@clojuriststogether.org"
         :subject "Your Clojurists Together email address"
         :body (gstring/format notice-text

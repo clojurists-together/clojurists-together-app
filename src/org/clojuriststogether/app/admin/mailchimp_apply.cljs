@@ -1,7 +1,8 @@
 (ns org.clojuriststogether.app.admin.mailchimp-apply
   "Brings Mailchimp in line with the app. Run on a schedule with no arguments.
 
-  --send-notices  also emails members whose mailing address changed, for the first cleanup.
+  --send-notices            also emails members whose mailing address changed, for the first cleanup.
+  --send-developer-notices  sends those emails to developer members only.
   --stripe        also updates Stripe customer emails to the app's billing email."
   (:require [promesa.core :as p]
             [org.clojuriststogether.app.admin.mailchimp-dry-run :as dry-run]
@@ -42,18 +43,23 @@
         (p/recur (rest remaining) (cond-> failed failure (conj failure))))
       failed)))
 
-(defn- send-notices! [email-service notices failed-emails]
-  (p/doseq [notice (remove #(contains? failed-emails (:to %)) notices)]
-    (-> (p/do (email/send! email-service notice))
+(defn notices-to-send [notices failed-emails member-type]
+  (cond->> (remove #(contains? failed-emails (:to %)) notices)
+    member-type (filter #(= member-type (:member-type %)))))
+
+(defn- send-notices! [email-service notices]
+  (p/doseq [notice notices]
+    (-> (p/do (email/send! email-service notice)
+              (println "Sent notice for member" (:member-id notice)))
         (p/catch (fn [e]
-                   (println "Failed to send a notice" (ex-message e)))))))
+                   (println "Failed to send notice for member" (:member-id notice) (ex-message e)))))))
 
 (defn main [{:keys [env args read-members]}]
   (let [flags (set args)
         config {:api-key (dry-run/required-env env "MAILCHIMP_API_KEY")
                 :list-id (dry-run/required-env env "MAILCHIMP_LIST_ID")}
         stripe-key (when (flags "--stripe") (dry-run/required-env env "STRIPE_SECRET_KEY"))
-        email-service (when (flags "--send-notices")
+        email-service (when (or (flags "--send-notices") (flags "--send-developer-notices"))
                         {:type :resend :api-key (dry-run/required-env env "RESEND_API_KEY")})]
     (p/let [member-rows (read-members)
             contacts (mailchimp/contacts config)
@@ -76,9 +82,9 @@
                                             changes)))]
           (p/do
             (when email-service
-              (p/do
-                (send-notices! email-service notices failed-emails)
-                (println "Notices attempted:" (count (remove #(contains? failed-emails (:to %)) notices)))))
+              (send-notices! email-service
+                             (notices-to-send notices failed-emails
+                                              (when (flags "--send-developer-notices") "developer"))))
             (println "Applied:" (- (count runnable) (count failed))
                      "| failed:" (count failed)
                      "| left for review:" (count (filter #(= :review (:disposition %)) ops)))
