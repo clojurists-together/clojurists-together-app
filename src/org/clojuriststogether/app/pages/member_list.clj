@@ -1,46 +1,39 @@
 (ns org.clojuriststogether.app.pages.member-list
   (:require [ring.util.http-response :as response]
-            [org.clojuriststogether.app.utils :as utils]
             [clojure.java.jdbc :as jdbc]
             [honey.sql :as sql]
-            [cheshire.core :as cheshire]))
+            [cheshire.core :as cheshire])
+  (:import (com.stripe.exception InvalidRequestException)
+           (com.stripe.model Price)))
 
-(def plans-mapping
+(def product-levels
   {;; Production
-   "plan_GYMOB8MprRabK5" "contributing"
-   "plan_GYMObrXegHTSlE" "contributing"
-   "plan_GYMO2CgIuB3Np5" "contributing"
-   "plan_GYMNm9yAidO1vT" "contributing"
-   "plan_GYMNXYyH3HcN66" "contributing"
-   "plan_GYMNjKYl7lisqd" "contributing"
-   "plan_GYMNnnaqsO6SMJ" "contributing"
-   "plan_GYMMcAKph9dU4h" "contributing"
-   "plan_GYMHqy2AGshlAO" "reduce"
-   "plan_GYMGYWlY1YEeXF" "reduce"
-   "plan_GYMGm73x4ZiN0f" "map"
-   "plan_GYMGklEctvcvl2" "map"
-   "plan_GYMFD9fLVTXvNH" "transduce"
-   "plan_GYMFuEYbKe7nhC" "transduce"
-   "price_1JNPd4GYL0HLUlSLxdt1vJz8" "transduce"
-   "price_1JjavuGYL0HLUlSLHKnx0qWD" "transduce"
-   "plan_GYMEwKK79GIrt1" "filter"
-   "plan_GYMD6AQHDFhQGw" "filter"
-   "price_1KNjkRGYL0HLUlSLlJ6VD4It" "filter"
-   "price_1LebTWGYL0HLUlSLFRdTEVZv" "filter"
-   "plan_GYMDwLn4mu4TVa" "into"
-   "plan_GYMCd3ySx0VVXt" "into"
-   "plan_GYMCg0s8rWxvt3" "cons"
-   "plan_GYMBpiJ6waMSee" "cons"
-   "plan_GYMBwMeoR5Ry8O" "assoc"
-   "plan_GYMBnWZmbhqcHx" "assoc"
-   "plan_GYMAh3sq7k89ca" "developer"
-   "plan_GYM04c8OhQ3oJB" "developer"
+   "prod_HIgUxZANBBMys2" "contributing"
+   "prod_HIgU7Wq65BuPjv" "contributing"
+   "prod_HIgNMmS1r2IsPA" "contributing"
+   "prod_GYML5XlU7a1yt8" "contributing"
+   "prod_GYMGjReZIGzQsd" "reduce"
+   "prod_GYMF3YqajOvvq1" "map"
+   "prod_GYMFlO9xQOaKdP" "transduce"
+   "prod_GYMDMFStAZohEV" "filter"
+   "prod_GYMClhsrqsG2gA" "into"
+   "prod_GYMBmAnfv11dv5" "cons"
+   "prod_GYMAgCWqdvtEQB" "assoc"
+   "prod_GYLzBjv8flp1qb" "developer"
 
    ;; Sandbox
-   "plan_HGLFgYEkItJGf8" "contributing"
-   "plan_HGLEqqukKXBaXh" "contributing"
-   "plan_GY8nEzNqbLlALp" "developer"
-   "plan_GY8ntpqaHEUlza" "developer"})
+   "prod_HGLEkx5EttZPn3" "contributing"
+   "prod_GY8mYTV75Ha2fY" "developer"})
+
+(def price-product
+  (memoize
+   (fn [price-id]
+     (try (.getProduct (Price/retrieve price-id))
+          (catch InvalidRequestException _ nil)))))
+
+(defn plan-level [price-id]
+  (when price-id
+    (get product-levels (price-product price-id))))
 
 (defn get-members [db]
   (->> {:select [:person_name :organization_name :organization_url
@@ -60,7 +53,7 @@
                   :logo (:logo_slug member)}
                  {:name (:person_name member)
                   :member_type (:member_type member)})
-               {:level (get plans-mapping (:subscription_plan member))
+               {:level (plan-level (:subscription_plan member))
                 :founding (:founding_member member)}
                (when-let [tagline (:tagline member)]
                  {:tagline tagline}))))
