@@ -1,15 +1,7 @@
 # Clojurists Together app
 
 
-## Usage
-
-FIXME: explanation
-
-    $ java -jar app-clojuriststogether-0.1.0-standalone.jar [args]
-
-```
-heroku labs:enable runtime-dyno-metadata -a <app name>
-```
+The membership app at members.clojuriststogether.org. It runs on Cloudflare Workers with D1; see [DEVELOPERS.md](DEVELOPERS.md).
 
 ## Membership picker
 
