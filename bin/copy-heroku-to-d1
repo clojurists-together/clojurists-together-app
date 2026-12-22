@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Usage: bin/copy-heroku-to-d1 (--local | --env <wrangler-env>)"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HEROKU_APP = "clojurists-together-app"
+TS = """to_char({} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')"""
+
+TABLES = {
+    "members": ("id", [
+        "id", "email::text AS email", "person_name", "member_type", "stripe_customer_id",
+        "subscription_plan", "organization_name", "organization_url", "invoicing_email",
+        "updates_email", "founding_member::int AS founding_member",
+        TS.format("created_at") + " AS created_at", TS.format("updated_at") + " AS updated_at",
+        "logo_slug", "preferred_name", "tagline", "is_admin::int AS is_admin"]),
+    "stripe_slack_notifications": ("event_id", [
+        "event_id", "payload::text AS payload", "message::text AS message",
+        TS.format("received_at") + " AS received_at", TS.format("retry_at") + " AS retry_at",
+        "attempts", TS.format("delivered_at") + " AS delivered_at", "last_error"]),
+}
+
+
+def literal(value):
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return str(int(value))
+    if isinstance(value, int):
+        return str(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def export(database_url, table, order, columns):
+    query = f"SELECT coalesce(json_agg(t ORDER BY {order}), '[]') FROM (SELECT {', '.join(columns)} FROM {table}) t"
+    out = subprocess.run(["psql", database_url, "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", query],
+                         env={**os.environ, "PGOPTIONS": "-c default_transaction_read_only=on"},
+                         check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+
+def wrangler(target, *args):
+    return subprocess.run(["npx", "wrangler", "d1", "execute", "DB", *target, *args],
+                          check=True, capture_output=True, text=True).stdout
+
+
+def main():
+    if sys.argv[1:] == ["--local"]:
+        target = ["--local"]
+    elif len(sys.argv) == 3 and sys.argv[1] == "--env":
+        target = ["--remote", "--env", sys.argv[2]]
+    else:
+        raise SystemExit(__doc__)
+
+    database_url = subprocess.run(["heroku", "config:get", "DATABASE_URL", "-a", HEROKU_APP],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+    rows = {table: export(database_url, table, order, columns)
+            for table, (order, columns) in TABLES.items()}
+
+    statements = [f"DELETE FROM {table};" for table in ("login_links", *TABLES)]
+    for table, records in rows.items():
+        for record in records:
+            names = ", ".join(record)
+            values = ", ".join(literal(v) for v in record.values())
+            statements.append(f"INSERT INTO {table} ({names}) VALUES ({values});")
+
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory() as directory:
+        sql = Path(directory) / "copy.sql"
+        sql.write_text("\n".join(statements) + "\n")
+        wrangler(target, "--yes", "--file", str(sql))
+
+    for table, records in rows.items():
+        result = json.loads(wrangler(target, "--json", "--command", f"SELECT count(*) AS n FROM {table}"))
+        copied = result[0]["results"][0]["n"]
+        print(f"{table}: {len(records)} in Postgres, {copied} in D1")
+        if copied != len(records):
+            raise SystemExit(f"Row count mismatch for {table}")
+
+
+if __name__ == "__main__":
+    main()
