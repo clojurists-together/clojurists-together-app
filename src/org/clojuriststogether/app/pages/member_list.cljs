@@ -8,6 +8,7 @@
    "prod_HIgNMmS1r2IsPA" "contributing"
    "prod_HIgU7Wq65BuPjv" "contributing"
    "prod_HIgUxZANBBMys2" "contributing"
+   "prod_GYMGjReZIGzQsd" "reduce"
    "prod_GYMF3YqajOvvq1" "map"
    "prod_GYMFlO9xQOaKdP" "transduce"
    "prod_GYMDMFStAZohEV" "filter"
@@ -16,19 +17,14 @@
    "prod_GYMAgCWqdvtEQB" "assoc"
    "prod_GYLzBjv8flp1qb" "developer"})
 
-(def plan-levels
-  "Plans whose product isn't in product-levels."
-  {"plan_GYMHqy2AGshlAO" "reduce"
-   "plan_GYMGYWlY1YEeXF" "reduce"
-
-   ;; Sandbox
-   "plan_HGLFgYEkItJGf8" "contributing"
+(def sandbox-plan-levels
+  {"plan_HGLFgYEkItJGf8" "contributing"
    "plan_HGLEqqukKXBaXh" "contributing"
    "plan_GY8nEzNqbLlALp" "developer"
    "plan_GY8ntpqaHEUlza" "developer"})
 
 (defn member-level [{:keys [subscription_product subscription_plan]}]
-  (or (product-levels subscription_product) (plan-levels subscription_plan)))
+  (or (product-levels subscription_product) (sandbox-plan-levels subscription_plan)))
 
 (defn get-members [sys]
   (p/let [rows (db/query (:db sys) ["SELECT person_name, organization_name, organization_url, founding_member, member_type, subscription_plan, subscription_product, logo_slug, tagline FROM members ORDER BY member_type, created_at, id"])]
