@@ -13,7 +13,7 @@
   (throw (ex-info "Invalid Stripe subscription identifiers"
                   {:type ::invalid-subscription})))
 
-(defn- subscription-price-id [object]
+(defn- subscription-price [object]
   (let [items (:items object)
         data (:data items)
         legacy-id (get-in object [:plan :id])]
@@ -32,7 +32,8 @@
                          (and (spec/price-id? legacy-id)
                               (= legacy-id price-id))))
         (invalid-subscription!))
-      price-id)))
+      {:id price-id
+       :product (stripe/customer-id (:product (if modern? (:price item) (:plan object))))})))
 
 (defn subscription-statement
   "The membership update for a subscription event."
@@ -43,8 +44,9 @@
                    (re-matches #"cus_[A-Za-z0-9]+" customer-id))
       (invalid-subscription!))
     (if (= (:type payload) "customer.subscription.deleted")
-      ["UPDATE members SET subscription_plan = NULL WHERE stripe_customer_id = ?" customer-id]
-      ["UPDATE members SET subscription_plan = ? WHERE stripe_customer_id = ?" (subscription-price-id object) customer-id])))
+      ["UPDATE members SET subscription_plan = NULL, subscription_product = NULL WHERE stripe_customer_id = ?" customer-id]
+      (let [{:keys [id product]} (subscription-price object)]
+        ["UPDATE members SET subscription_plan = ?, subscription_product = ? WHERE stripe_customer_id = ?" id product customer-id]))))
 
 (defn statements
   "Every write for one event, committed together: the membership change and both outboxes."

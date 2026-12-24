@@ -13,6 +13,7 @@
 (def secondary-secret "whsec_secondary_test_secret")
 (def customer-id "cus_HGNGsBYlu1rIJB")
 (def plan-id "plan_GY8ntpqaHEUlza")
+(def product-id "prod_GY8mYTV75Ha2fY")
 (def created-event (fs/readFileSync "resources/webhooks/customer.subscription.created.json" "utf8"))
 (def deleted-event (str/replace created-event "customer.subscription.created" "customer.subscription.deleted"))
 (def forged-event (str/replace created-event plan-id "forged-plan"))
@@ -65,11 +66,11 @@
            (check [["a created event sets the plan"
                     {:body created-event :signature created-sig :webhook-secret secret}
                     {:status 200 :error nil
-                     :writes [["UPDATE members SET subscription_plan = ? WHERE stripe_customer_id = ?" plan-id customer-id]]}]
+                     :writes [["UPDATE members SET subscription_plan = ?, subscription_product = ? WHERE stripe_customer_id = ?" plan-id product-id customer-id]]}]
                    ["a deleted event clears the plan"
                     {:body deleted-event :signature deleted-sig :webhook-secret secret}
                     {:status 200 :error nil
-                     :writes [["UPDATE members SET subscription_plan = NULL WHERE stripe_customer_id = ?" customer-id]]}]]
+                     :writes [["UPDATE members SET subscription_plan = NULL, subscription_product = NULL WHERE stripe_customer_id = ?" customer-id]]}]]
                   done))))
 
 (def unsigned-requests
@@ -130,10 +131,10 @@
   {:id "sub_modern" :object "subscription" :customer customer-id
    :status "active"
    :items {:object "list" :data [{:id "si_member" :object "subscription_item"
-                                  :price {:id "price_member" :object "price"}}]
+                                  :price {:id "price_member" :object "price" :product "prod_member"}}]
            :has_more false}})
 
-(defn- set-plan [id] ["UPDATE members SET subscription_plan = ? WHERE stripe_customer_id = ?" id customer-id])
+(defn- set-plan [id product] ["UPDATE members SET subscription_plan = ?, subscription_product = ? WHERE stripe_customer_id = ?" id product customer-id])
 
 (deftest signed-modern-subscriptions-store-the-price-with-either-billing-mode
   (async done
@@ -142,21 +143,21 @@
                        type ["customer.subscription.created" "customer.subscription.updated"]]
                    [(str mode " " type " updates membership")
                     (signed (assoc (subscription-event (assoc modern-subscription :billing_mode {:type mode})) :type type))
-                    {:status 200 :error nil :writes [(set-plan "price_member")]}])
+                    {:status 200 :error nil :writes [(set-plan "price_member" "prod_member")]}])
                  [["modern items preserve a legacy Price id and existing membership mapping"
                    (signed (subscription-event (assoc-in modern-subscription [:items :data 0 :price :id] plan-id)))
-                   {:status 200 :error nil :writes [(set-plan plan-id)]}]])
+                   {:status 200 :error nil :writes [(set-plan plan-id "prod_member")]}]])
                 done)))
 
 (deftest signed-events-preserve-custom-legacy-identifiers
   (async done
          (check (for [id ["plan_legacy-monthly" "plan_legacy_monthly" "custom-monthly" "custom'; --"]
-                      object [{:customer customer-id :plan {:id id}}
+                      object [{:customer customer-id :plan {:id id :product "prod_member"}}
                               (assoc-in modern-subscription [:items :data 0 :price :id] id)]
                       type ["customer.subscription.created" "customer.subscription.updated"]]
                   [(str id " " type " " (if (:items object) "modern item" "legacy Plan"))
                    (signed (assoc (subscription-event object) :type type))
-                   {:status 200 :error nil :writes [(set-plan id)]}])
+                   {:status 200 :error nil :writes [(set-plan id "prod_member")]}])
                 done)))
 
 (deftest signed-invalid-subscriptions-fail-without-changing-membership
@@ -199,7 +200,7 @@
          (check [["deletion" (signed (assoc (subscription-event (dissoc modern-subscription :items))
                                             :type "customer.subscription.deleted"))
                   {:status 200 :error nil
-                   :writes [["UPDATE members SET subscription_plan = NULL WHERE stripe_customer_id = ?" customer-id]]}]]
+                   :writes [["UPDATE members SET subscription_plan = NULL, subscription_product = NULL WHERE stripe_customer_id = ?" customer-id]]}]]
                 done)))
 
 (deftest overlapping-signing-secrets-preserve-legacy-and-modern-membership-events
@@ -214,8 +215,10 @@
                     :webhook-secret secret :webhook-secondary-secret secondary-secret}
                    {:status 200 :error nil
                     :writes [(if (= type "customer.subscription.deleted")
-                               ["UPDATE members SET subscription_plan = NULL WHERE stripe_customer_id = ?" customer-id]
-                               (set-plan (or (get-in template [:data :object :items :data 0 :price :id]) plan-id)))]}])
+                               ["UPDATE members SET subscription_plan = NULL, subscription_product = NULL WHERE stripe_customer_id = ?" customer-id]
+                               (if (= "sub_modern" (get-in template [:data :object :id]))
+                                 (set-plan "price_member" "prod_member")
+                                 (set-plan plan-id product-id)))]}])
                 done)))
 
 (deftest overlapping-signing-secrets-reject-unsigned-and-invalid-requests
@@ -233,7 +236,7 @@
                 done)))
 
 (def accepted
-  {:status 200 :error nil :writes [["UPDATE members SET subscription_plan = ? WHERE stripe_customer_id = ?" plan-id customer-id]]})
+  {:status 200 :error nil :writes [["UPDATE members SET subscription_plan = ?, subscription_product = ? WHERE stripe_customer_id = ?" plan-id product-id customer-id]]})
 
 (deftest blank-secondary-secret-preserves-primary-verification
   (async done
@@ -257,12 +260,12 @@
                 done)))
 
 (defn event [type customer plan-id]
-  {:type type :data {:object {:customer customer :plan {:id plan-id}}}})
+  {:type type :data {:object {:customer customer :plan {:id plan-id :product "prod_1"}}}})
 
 (deftest subscription-statements
-  (is (= ["UPDATE members SET subscription_plan = ? WHERE stripe_customer_id = ?" "plan_1" "cus_1"]
+  (is (= ["UPDATE members SET subscription_plan = ?, subscription_product = ? WHERE stripe_customer_id = ?" "plan_1" "prod_1" "cus_1"]
          (webhooks/subscription-statement (event "customer.subscription.updated" "cus_1" "plan_1"))))
-  (is (= ["UPDATE members SET subscription_plan = NULL WHERE stripe_customer_id = ?" "cus_1"]
+  (is (= ["UPDATE members SET subscription_plan = NULL, subscription_product = NULL WHERE stripe_customer_id = ?" "cus_1"]
          (webhooks/subscription-statement (event "customer.subscription.deleted" "cus_1" "plan_1"))))
   (doseq [[customer plan-id] [[{:raw "'cus_1'"} "plan_1"]
                               ["cus_1" {:raw "'plan_1'"}]
@@ -282,7 +285,8 @@
                     first-response (routes/handle sys (tu/request :post "/webhook/stripe" :headers {"stripe-signature" signature} :body created-event))
                     again (routes/handle sys (tu/request :post "/webhook/stripe" :headers {"stripe-signature" signature} :body created-event))]
               (is (= 200 (:status first-response) (:status again)))
-              (is (= [{:subscription_plan plan-id}] (test-db/rows db "SELECT subscription_plan FROM members")))
+              (is (= [{:subscription_plan plan-id :subscription_product product-id}]
+                     (test-db/rows db "SELECT subscription_plan, subscription_product FROM members")))
               (is (= [{:event_id "evt_1GhqWAGYL0HLUlSLrxDUV2YW" :delivered_at nil}]
                      (test-db/rows db "SELECT event_id, delivered_at FROM stripe_slack_notifications")))
               (is (= [{:id "evt_1GhqWAGYL0HLUlSLrxDUV2YW" :event_type "customer.subscription.created"}]
